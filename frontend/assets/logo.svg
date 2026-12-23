@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="120" r="112" fill="url(#bgGrad)"/>
+  <circle cx="120" cy="120" r="98" fill="none" stroke="url(#ringGrad)" stroke-width="3" stroke-dasharray="12 8"/>
+  <!-- Corner Scan Brackets -->
+  <path d="M68 90 V72 H86" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M172 90 V72 H154" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68 150 V168 H86" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M172 150 V168 H154" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized Face Nodes -->
+  <circle cx="120" cy="112" r="32" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="108" cy="106" r="4" fill="#FFFFFF"/>
+  <circle cx="132" cy="106" r="4" fill="#FFFFFF"/>
+  <path d="M108 124 Q120 134 132 124" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <!-- Biometric Scan Line -->
+  <line x1="78" y1="118" x2="162" y2="118" stroke="#10B981" stroke-width="4" stroke-linecap="round"/>
+  <!-- Label -->
+  <text x="120" y="192" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" letter-spacing="2">FACE AI</text>
+</svg>

@@ -1,1 +1,1 @@
-# Services module init
+"""Backend services package."""

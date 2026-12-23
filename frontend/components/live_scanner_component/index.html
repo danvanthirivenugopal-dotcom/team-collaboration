@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: transparent;
+    color: var(--text-primary, #0F172A);
+  }
+  .scanner-shell {
+    background: var(--bg-card, #FFFFFF);
+    border: 1px solid var(--border, #E2E8F0);
+    border-radius: 16px;
+    padding: 16px;
+    width: 100%;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--primary, #2563EB);
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+  }
+  .status-dot.live {
+    animation: pulseDot 1.4s ease-in-out infinite;
+  }
+  @keyframes scanSweep {
+    0% { top: 10%; opacity: 0.15; }
+    50% { top: 84%; opacity: 0.85; }
+    100% { top: 10%; opacity: 0.15; }
+  }
+  .scan-beam {
+    position: absolute;
+    left: 14%;
+    width: 72%;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--primary, #60A5FA), transparent);
+    box-shadow: 0 0 12px rgba(96, 165, 250, 0.75);
+    display: none;
+    pointer-events: none;
+  }
+  .scan-beam.active {
+    display: block;
+    animation: scanSweep 2.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .status-dot.live, .scan-beam.active { animation: none !important; }
+    .face-oval, .progress-fill { transition: none !important; }
+  }
+  .cam-select {
+    background: var(--bg-secondary, #F8FAFC);
+    color: var(--text-primary, #0F172A);
+    border: 1px solid var(--border, #E2E8F0);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    max-width: 220px;
+  }
+  .video-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 460px;
+    background: #0F172A;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid var(--primary, #2563EB);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  video#camVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    display: block;
+  }
+  .guide-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+  }
+  canvas#overlayCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .multi-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .stat-chip {
+    background: var(--bg-secondary, #F8FAFC);
+    border: 1px solid var(--border, #E2E8F0);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .stat-chip-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-primary, #0F172A);
+    line-height: 1.2;
+  }
+  .stat-chip-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary, #64748B);
+    margin-top: 2px;
+  }
+  .pending-queue {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pending-item {
+    border: 2px solid #F59E0B;
+    background: rgba(245, 158, 11, 0.10);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pending-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .btn-leave {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #2563EB;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-stay {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border, #E2E8F0);
+    background: var(--bg-card, #FFFFFF);
+    color: var(--text-primary, #0F172A);
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .event-feed {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .event-row {
+    font-size: 12.5px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border, #E2E8F0);
+    background: var(--bg-secondary, #F8FAFC);
+    color: var(--text-primary, #0F172A);
+  }
+  .event-row.ok { border-left: 4px solid #10B981; }
+  .event-row.warn { border-left: 4px solid #F59E0B; }
+  .event-row.err { border-left: 4px solid #EF4444; }
+  @media (max-width: 520px) {
+    .multi-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .face-oval {
+    width: min(56%, 240px);
+    height: min(76%, 300px);
+    border: 3px dashed rgba(96, 165, 250, 0.9);
+    border-radius: 50%;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
+    transition: border-color 0.2s ease;
+  }
+  .face-oval.locked {
+    border-style: solid;
+    border-color: var(--success, #10B981);
+  }
+  .face-oval.warn {
+    border-style: solid;
+    border-color: var(--error, #EF4444);
+  }
+  .guidance-banner {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--bg-secondary, #F8FAFC);
+    border: 1px solid var(--border, #E2E8F0);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary, #0F172A);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sub-msg {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-secondary, #64748B);
+    min-height: 18px;
+  }
+  .pose-steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .pose-chip {
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid var(--border, #E2E8F0);
+    background: var(--bg-secondary, #F8FAFC);
+    color: var(--text-secondary, #64748B);
+  }
+  .pose-chip.active {
+    border-color: var(--primary, #2563EB);
+    color: var(--primary, #2563EB);
+    background: rgba(37, 99, 235, 0.10);
+  }
+  .pose-chip.done {
+    border-color: var(--success, #10B981);
+    color: var(--success, #10B981);
+    background: rgba(16, 185, 129, 0.12);
+  }
+  .progress-track {
+    width: 100%;
+    height: 8px;
+    background: var(--border, #E2E8F0);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--success, #10B981);
+    transition: width 0.25s ease;
+  }
+  .error-box {
+    padding: 14px;
+    border-radius: 12px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: var(--error, #EF4444);
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 10px;
+    display: none;
+  }
+  .retry-btn {
+    margin-top: 8px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: none;
+    background: var(--primary, #2563EB);
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .verify-form-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    width: 100%;
+  }
+  .verify-input {
+    flex: 1 1 110px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border, #CBD5E1);
+    background: var(--bg-secondary, #F8FAFC);
+    color: var(--text-primary, #0F172A);
+    font-size: 12px;
+    outline: none;
+  }
+  .btn-verify {
+    background: #D97706;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  @media (max-width: 520px) {
+    .video-stage { aspect-ratio: 3 / 4; max-height: 360px; }
+    .pose-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    .pose-chip { font-size: 10px; padding: 5px 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="scanner-shell" id="rootShell">
+  <div class="top-bar">
+    <span class="status-pill" id="statusPill"><span class="status-dot" id="statusDot"></span><span id="statusText">Initializing camera...</span></span>
+    <select class="cam-select" id="cameraSelect" aria-label="Select camera device" style="display:none;"></select>
+  </div>
+
+  <div class="video-stage" id="videoStage">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <canvas id="overlayCanvas"></canvas>
+    <div class="guide-overlay" id="guideOverlay">
+      <div class="face-oval" id="faceOval"></div>
+      <div class="scan-beam" id="scanBeam"></div>
+    </div>
+  </div>
+
+  <div class="multi-stats-grid" id="multiStatsBar" style="display:none;">
+    <div class="stat-chip"><div class="stat-chip-val" id="statDetected">0</div><div class="stat-chip-lbl">Detected Faces</div></div>
+    <div class="stat-chip"><div class="stat-chip-val" id="statRecognized" style="color:#2563EB;">0</div><div class="stat-chip-lbl">Recognized</div></div>
+    <div class="stat-chip"><div class="stat-chip-val" id="statMarked" style="color:#10B981;">0</div><div class="stat-chip-lbl" id="statMarkedLbl">Attendance Marked</div></div>
+    <div class="stat-chip"><div class="stat-chip-val" id="statUnknown" style="color:#EF4444;">0</div><div class="stat-chip-lbl" id="statUnknownLbl">Unknown / Alert</div></div>
+  </div>
+
+  <div class="guidance-banner" id="guidanceBanner" aria-live="polite">
+    <span id="guidanceText">Align your face inside the scanning oval.</span>
+    <span id="progressCount" style="font-size:12px;"></span>
+  </div>
+  <div class="sub-msg" id="subMsg" aria-live="polite">Waiting for browser camera permission...</div>
+  <div class="pending-queue" id="pendingQueue" style="display:none;"></div>
+  <div class="event-feed" id="eventFeed" style="display:none;"></div>
+
+  <div id="enrollUi" style="display:none;">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="pose-steps" id="poseSteps">
+      <div class="pose-chip active" data-pose="front">1. Straight</div>
+      <div class="pose-chip" data-pose="left">2. Left</div>
+      <div class="pose-chip" data-pose="right">3. Right</div>
+      <div class="pose-chip" data-pose="up">4. Up</div>
+      <div class="pose-chip" data-pose="down">5. Down</div>
+    </div>
+  </div>
+
+  <div class="error-box" id="errorBox">
+    <div id="errorText"></div>
+    <button class="retry-btn" id="retryBtn" type="button">Retry Camera</button>
+  </div>
+</div>
+
+<canvas id="captureCanvas" style="display:none;"></canvas>
+
+<script>
+(function() {
+  const sendMsg = (type, extra) => {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, extra || {}), "*");
+  };
+  const setHeight = () => {
+    const h = document.documentElement.scrollHeight || 500;
+    sendMsg("streamlit:setFrameHeight", { height: h + 8 });
+  };
+  const setComponentValue = (val) => {
+    sendMsg("streamlit:setComponentValue", { value: val });
+  };
+
+  let state = {
+    args: null,
+    stream: null,
+    timer: null,
+    rafId: null,
+    inFlight: false,
+    stopped: false,
+    currentPose: "front",
+    completedPoses: [],
+    deviceId: null,
+    lastNonce: null,
+    challengeId: null,
+    challengeInstruction: "",
+    requiredFrames: 4,
+    challengeFrames: [],
+    cooldownUntil: 0,
+    multiSessionId: "mf_" + Math.random().toString(36).slice(2, 10),
+    detectedFaces: [],
+    pendingDecisions: {},
+    pendingSecondary: {},
+    recentEvents: [],
+    reconnectTimer: null,
+  };
+
+  const POSE_GUIDANCE = {
+    front: "1. Look straight at the camera.",
+    left: "2. Turn slightly left.",
+    right: "3. Turn slightly right.",
+    up: "4. Look slightly upward.",
+    down: "5. Look slightly downward.",
+  };
+
+  const videoEl = document.getElementById("camVideo");
+  const canvasEl = document.getElementById("captureCanvas");
+  const overlayCanvas = document.getElementById("overlayCanvas");
+  const guideOverlay = document.getElementById("guideOverlay");
+  const ovalEl = document.getElementById("faceOval");
+  const statusPill = document.getElementById("statusPill");
+  const statusDot = document.getElementById("statusDot");
+  const scanBeam = document.getElementById("scanBeam");
+  const statusText = document.getElementById("statusText");
+  const guidanceText = document.getElementById("guidanceText");
+  const progressCount = document.getElementById("progressCount");
+  const subMsg = document.getElementById("subMsg");
+  const enrollUi = document.getElementById("enrollUi");
+  const progressFill = document.getElementById("progressFill");
+  const errorBox = document.getElementById("errorBox");
+  const errorText = document.getElementById("errorText");
+  const camSelect = document.getElementById("cameraSelect");
+  const multiStatsBar = document.getElementById("multiStatsBar");
+  const statDetected = document.getElementById("statDetected");
+  const statRecognized = document.getElementById("statRecognized");
+  const statMarked = document.getElementById("statMarked");
+  const statMarkedLbl = document.getElementById("statMarkedLbl");
+  const statUnknown = document.getElementById("statUnknown");
+  const statUnknownLbl = document.getElementById("statUnknownLbl");
+  const pendingQueue = document.getElementById("pendingQueue");
+  const eventFeed = document.getElementById("eventFeed");
+
+  const STATUS_COLORS = {
+    GREEN: { stroke: "#10B981", fill: "rgba(16, 185, 129, 0.14)", badgeBg: "#10B981", text: "#FFFFFF" },
+    ORANGE: { stroke: "#F59E0B", fill: "rgba(245, 158, 11, 0.14)", badgeBg: "#D97706", text: "#FFFFFF" },
+    RED: { stroke: "#EF4444", fill: "rgba(239, 68, 68, 0.14)", badgeBg: "#EF4444", text: "#FFFFFF" },
+    BLUE: { stroke: "#2563EB", fill: "rgba(37, 99, 235, 0.14)", badgeBg: "#2563EB", text: "#FFFFFF" },
+  };
+
+  function drawMultiFaceOverlay() {
+    if (!overlayCanvas) return;
+    const rect = overlayCanvas.getBoundingClientRect();
+    const cw = Math.max(1, Math.round(rect.width));
+    const ch = Math.max(1, Math.round(rect.height));
+    const dpr = window.devicePixelRatio || 1;
+    if (overlayCanvas.width !== cw * dpr || overlayCanvas.height !== ch * dpr) {
+      overlayCanvas.width = cw * dpr;
+      overlayCanvas.height = ch * dpr;
+    }
+    const ctx = overlayCanvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (!state.args || (state.args.mode !== "attendance" && state.args.mode !== "admin_verify") || !videoEl.videoWidth || !videoEl.videoHeight) {
+      return;
+    }
+
+    const vw = videoEl.videoWidth;
+    const vh = videoEl.videoHeight;
+    const scale = Math.max(cw / vw, ch / vh);
+    const drawW = vw * scale;
+    const drawH = vh * scale;
+    const offsetX = (cw - drawW) / 2;
+    const offsetY = (ch - drawH) / 2;
+
+    for (const face of state.detectedFaces) {
+      const box = face.face_box;
+      if (!box || box.length !== 4) continue;
+      // Map normalized backend coordinates to horizontally mirrored CSS object-fit: cover canvas
+      const x1 = offsetX + (1.0 - box[2]) * drawW;
+      const x2 = offsetX + (1.0 - box[0]) * drawW;
+      const y1 = offsetY + box[1] * drawH;
+      const y2 = offsetY + box[3] * drawH;
+      const bw = Math.max(10, x2 - x1);
+      const bh = Math.max(10, y2 - y1);
+
+      const pal = STATUS_COLORS[face.visual_status] || STATUS_COLORS.BLUE;
+      ctx.fillStyle = pal.fill;
+      ctx.fillRect(x1, y1, bw, bh);
+      ctx.strokeStyle = pal.stroke;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x1, y1, bw, bh);
+
+      const isAdminVerify = state.args.mode === "admin_verify";
+      const isAmbiguous = face.recognition_status === "AMBIGUOUS_IDENTITY";
+      const isSecFailed = face.recognition_status === "SECONDARY_VERIFICATION_FAILED";
+      const line1 = isAmbiguous
+        ? ("Face #" + face.track_id + " • Verify Identity")
+        : (isSecFailed
+            ? "Verification Failed"
+            : (face.employee_name
+                ? (face.employee_name + (face.employee_code ? " (" + face.employee_code + ")" : ""))
+                : (face.visual_status === "BLUE"
+                    ? (isAdminVerify ? "Admin Candidate" : ("Face #" + face.track_id + " • Scanning..."))
+                    : (isAdminVerify ? (face.recognized_name || "Unverified Identity") : "UNKNOWN"))));
+      const statusTag = face.visual_status === "GREEN"
+        ? (isAdminVerify ? "ADMIN VERIFIED" : "IDENTITY VERIFIED")
+        : (face.visual_status === "ORANGE"
+            ? (isAdminVerify ? "VERIFYING IDENTITY" : (isAmbiguous ? "SIMILAR FACE DETECTED - VERIFY IDENTITY" : "UNMARKED"))
+            : (face.visual_status === "RED"
+                ? (isAdminVerify ? "ACCESS DENIED" : (isSecFailed ? "IDENTITY VERIFICATION FAILED" : "UNKNOWN"))
+                : (isAdminVerify ? "DETECTING FACE" : "DETECTING FACE")));
+      const line2 = isAdminVerify
+        ? (face.status_label || statusTag)
+        : (isAmbiguous || isSecFailed || face.visual_status === "BLUE"
+            ? statusTag
+            : (statusTag + (face.status_label && face.status_label !== statusTag ? " • " + face.status_label : "")));
+
+      ctx.font = "700 12px Inter, Segoe UI, sans-serif";
+      const w1 = ctx.measureText(line1).width;
+      ctx.font = "600 11px Inter, Segoe UI, sans-serif";
+      const w2 = ctx.measureText(line2).width;
+      const labelW = Math.max(w1, w2) + 14;
+      const labelH = 34;
+      const lx = Math.max(4, Math.min(cw - labelW - 4, x1));
+      const ly = y1 >= labelH + 6 ? (y1 - labelH - 4) : (y1 + 4);
+
+      ctx.fillStyle = pal.badgeBg;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(lx, ly, labelW, labelH, 6) : ctx.rect(lx, ly, labelW, labelH);
+      ctx.fill();
+
+      ctx.fillStyle = pal.text;
+      ctx.font = "700 12px Inter, Segoe UI, sans-serif";
+      ctx.fillText(line1, lx + 7, ly + 14);
+      ctx.font = "600 11px Inter, Segoe UI, sans-serif";
+      ctx.fillText(line2, lx + 7, ly + 28);
+    }
+  }
+
+  function renderPendingQueue() {
+    if (!pendingQueue) return;
+    const secItems = Object.values(state.pendingSecondary || {});
+    const items = Object.values(state.pendingDecisions || {});
+    if ((!items.length && !secItems.length) || !state.args || state.args.mode !== "attendance") {
+      pendingQueue.style.display = "none";
+      pendingQueue.innerHTML = "";
+      setHeight();
+      return;
+    }
+    pendingQueue.style.display = "flex";
+    pendingQueue.innerHTML = "";
+
+    secItems.forEach((sv) => {
+      const card = document.createElement("div");
+      card.className = "pending-item";
+      card.style.borderColor = "#D97706";
+      const box = document.createElement("div");
+      box.style.width = "100%";
+
+      const head = document.createElement("div");
+      head.style.fontWeight = "700";
+      head.style.fontSize = "13px";
+      head.textContent = sv.message || "Similar facial profiles detected. Additional verification required.";
+      const sub = document.createElement("div");
+      sub.style.fontSize = "11.5px";
+      sub.style.color = "var(--text-secondary)";
+      sub.textContent = "Face #" + sv.track_id + " • Enter your Employee ID and Personal PIN to verify.";
+
+      const row = document.createElement("div");
+      row.className = "verify-form-row";
+      const empIn = document.createElement("input");
+      empIn.className = "verify-input";
+      empIn.type = "text";
+      empIn.placeholder = "Employee ID (e.g. EMP001)";
+      const pinIn = document.createElement("input");
+      pinIn.className = "verify-input";
+      pinIn.type = "password";
+      pinIn.placeholder = "Personal PIN";
+      const btnVer = document.createElement("button");
+      btnVer.className = "btn-verify";
+      btnVer.type = "button";
+      btnVer.textContent = "Verify & Mark";
+      btnVer.onclick = () => submitSecondaryVerification(sv, empIn.value, pinIn.value, card);
+
+      row.appendChild(empIn);
+      row.appendChild(pinIn);
+      row.appendChild(btnVer);
+      box.appendChild(head);
+      box.appendChild(sub);
+      box.appendChild(row);
+      card.appendChild(box);
+      pendingQueue.appendChild(card);
+    });
+
+    items.forEach((pd) => {
+      const card = document.createElement("div");
+      card.className = "pending-item";
+      const info = document.createElement("div");
+      info.innerHTML =
+        "<div style='font-weight:700;font-size:13px;'>" + (pd.headline || (pd.user_name + ", are you leaving now?")) + "</div>" +
+        "<div style='font-size:11.5px;color:var(--text-secondary);'>" + (pd.employee_code || "") + " • Checked in at " + ((pd.check_in_time || "").slice(11, 19) || "Today") + "</div>";
+      const actions = document.createElement("div");
+      actions.className = "pending-actions";
+
+      const btnLeave = document.createElement("button");
+      btnLeave.className = "btn-leave";
+      btnLeave.type = "button";
+      btnLeave.textContent = "LEAVE";
+      btnLeave.onclick = () => submitEmployeeDecision(pd, "LEAVE", card);
+
+      const btnStay = document.createElement("button");
+      btnStay.className = "btn-stay";
+      btnStay.type = "button";
+      btnStay.textContent = "STAY";
+      btnStay.onclick = () => submitEmployeeDecision(pd, "STAY", card);
+
+      actions.appendChild(btnLeave);
+      actions.appendChild(btnStay);
+      card.appendChild(info);
+      card.appendChild(actions);
+      pendingQueue.appendChild(card);
+    });
+    setHeight();
+  }
+
+  function pushFeedEvent(kind, text) {
+    state.recentEvents.unshift({ kind, text, ts: new Date().toLocaleTimeString() });
+    state.recentEvents = state.recentEvents.slice(0, 5);
+    if (!eventFeed) return;
+    eventFeed.style.display = "flex";
+    eventFeed.innerHTML = "";
+    state.recentEvents.forEach((ev) => {
+      const row = document.createElement("div");
+      row.className = "event-row " + ev.kind;
+      row.textContent = "[" + ev.ts + "] " + ev.text;
+      eventFeed.appendChild(row);
+    });
+    setHeight();
+  }
+
+  async function submitEmployeeDecision(pd, decision, cardEl) {
+    if (!pd || !pd.attendance_id || !pd.decision_token) return;
+    cardEl.style.opacity = "0.6";
+    try {
+      const resp = await fetch(state.args.api_base_url + "/scanner/decision", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.args.auth_token,
+        },
+        body: JSON.stringify({
+          attendance_id: pd.attendance_id,
+          decision: decision,
+          decision_token: pd.decision_token,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        pushFeedEvent("err", (pd.user_name || "Employee") + ": " + (data.detail || "Decision failed"));
+      } else {
+        delete state.pendingDecisions[pd.attendance_id];
+        renderPendingQueue();
+        pushFeedEvent("ok", (data.headline || pd.user_name) + " — " + (data.message || decision));
+      }
+    } catch (e) {
+      pushFeedEvent("err", "Network error submitting " + decision + " decision.");
+    }
+  }
+
+  async function submitSecondaryVerification(sv, empCode, pin, cardEl) {
+    if (!sv || !sv.verification_token) return;
+    if (!empCode.trim() || !pin.trim()) {
+      pushFeedEvent("err", "Enter both Employee ID and Personal PIN.");
+      return;
+    }
+    cardEl.style.opacity = "0.65";
+    try {
+      const resp = await fetch(state.args.api_base_url + "/scanner/secondary-verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.args.auth_token,
+        },
+        body: JSON.stringify({
+          verification_token: sv.verification_token,
+          employee_code: empCode.trim(),
+          pin: pin.trim(),
+          scanner_code: state.args.scanner_code || undefined,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        cardEl.style.opacity = "1.0";
+        pushFeedEvent("err", "IDENTITY VERIFICATION FAILED — " + (data.detail || "Invalid credentials."));
+      } else {
+        delete state.pendingSecondary[sv.track_id];
+        if (data.action === "LEAVE_OR_STAY_PROMPT" && data.attendance_id) {
+          state.pendingDecisions[data.attendance_id] = data;
+          pushFeedEvent("warn", (data.user_name || "Employee") + " verified — confirm LEAVE or STAY below.");
+        } else {
+          pushFeedEvent("ok", "IDENTITY VERIFIED — " + (data.headline || data.user_name || "Attendance recorded."));
+        }
+        renderPendingQueue();
+      }
+    } catch (e) {
+      cardEl.style.opacity = "1.0";
+      pushFeedEvent("err", "Network error during secondary identity verification.");
+    }
+  }
+
+  function applyTheme(t) {
+    if (!t) return;
+    const r = document.documentElement.style;
+    r.setProperty("--primary", t.primary);
+    r.setProperty("--success", t.success);
+    r.setProperty("--error", t.error);
+    r.setProperty("--bg-card", t.bgCard);
+    r.setProperty("--bg-secondary", t.bgSecondary);
+    r.setProperty("--text-primary", t.textPrimary);
+    r.setProperty("--text-secondary", t.textSecondary);
+    r.setProperty("--border", t.border);
+  }
+
+  function showError(msg) {
+    errorBox.style.display = "block";
+    errorText.textContent = msg;
+    ovalEl.classList.remove("locked");
+    ovalEl.classList.add("warn");
+    statusText.textContent = "Camera Attention Needed";
+    setHeight();
+  }
+
+  function hideError() {
+    errorBox.style.display = "none";
+  }
+
+  function stopCamera() {
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+    }
+    if (state.reconnectTimer) {
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = null;
+    }
+    if (state.stream) {
+      state.stream.getTracks().forEach(tr => tr.stop());
+      state.stream = null;
+    }
+    state.detectedFaces = [];
+    drawMultiFaceOverlay();
+    if (statusDot) statusDot.classList.remove("live");
+    if (scanBeam) scanBeam.classList.remove("active");
+    videoEl.srcObject = null;
+  }
+
+  function updateEnrollUi() {
+    const doneCount = state.completedPoses.length;
+    progressCount.textContent = doneCount + " / 5 poses";
+    progressFill.style.width = ((doneCount / 5) * 100) + "%";
+    document.querySelectorAll("#poseSteps .pose-chip").forEach(ch => {
+      const p = ch.getAttribute("data-pose");
+      ch.classList.remove("done", "active");
+      if (state.completedPoses.includes(p)) ch.classList.add("done");
+      else if (p === state.currentPose) ch.classList.add("active");
+    });
+    if (doneCount < 5) {
+      guidanceText.textContent = POSE_GUIDANCE[state.currentPose] || "Follow scanning guidance.";
+    }
+  }
+
+  async function populateCameras() {
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      const cams = devs.filter(d => d.kind === "videoinput");
+      if (cams.length > 1) {
+        camSelect.innerHTML = "";
+        cams.forEach((c, idx) => {
+          const opt = document.createElement("option");
+          opt.value = c.deviceId;
+          opt.textContent = c.label || ("Camera " + (idx + 1));
+          if (state.deviceId && state.deviceId === c.deviceId) opt.selected = true;
+          camSelect.appendChild(opt);
+        });
+        camSelect.style.display = "inline-block";
+      } else {
+        camSelect.style.display = "none";
+      }
+    } catch (e) {}
+  }
+
+  async function startCamera() {
+    hideError();
+    stopCamera();
+
+    const isSecure = window.isSecureContext || ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    if (!isSecure) {
+      showError("HTTPS is required for browser camera access outside localhost.");
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError("This browser does not support live camera access (getUserMedia).");
+      return;
+    }
+
+    const constraints = state.deviceId
+      ? { video: { deviceId: { exact: state.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }
+      : { video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false };
+
+    try {
+      statusText.textContent = "Requesting camera permission...";
+      state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      state.stream.getVideoTracks().forEach((track) => {
+        track.onended = () => {
+          if (state.stopped) return;
+          if (statusDot) statusDot.classList.remove("live");
+          state.reconnectAttempts = (state.reconnectAttempts || 0) + 1;
+          if (state.reconnectAttempts > 4) {
+            state.stopped = true;
+            statusText.textContent = "Camera Disconnected";
+            subMsg.textContent = "Unable to reconnect camera. Click Start Camera Scanner to try again.";
+            if (state.args.mode === "attendance" && state.args.scanner_session_id && state.args.auth_token) {
+              fetch(state.args.api_base_url + "/scanner/session/stop", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer " + state.args.auth_token,
+                },
+                body: JSON.stringify({
+                  scanner_session_id: state.args.scanner_session_id,
+                  reason: "camera_disconnected",
+                }),
+              }).catch(() => {});
+            }
+            return;
+          }
+          const delayMs = Math.min(6000, 1000 * state.reconnectAttempts);
+          statusText.textContent = "Camera Disconnected — Reconnecting...";
+          subMsg.textContent = "Camera stream interrupted. Retry " + state.reconnectAttempts + "/4...";
+          state.reconnectTimer = setTimeout(() => {
+            if (!state.stopped) startCamera();
+          }, delayMs);
+        };
+      });
+      state.reconnectAttempts = 0;
+      videoEl.srcObject = state.stream;
+      await videoEl.play();
+      await populateCameras();
+      if (statusDot) statusDot.classList.add("live");
+      if (scanBeam) scanBeam.classList.add("active");
+      if (state.args.mode === "enroll") {
+        if (guideOverlay) guideOverlay.style.display = "flex";
+        statusText.textContent = "Live Enrollment Active";
+        subMsg.textContent = "Scanning automatically — hold steady inside the frame.";
+      } else if (state.args.mode === "recovery") {
+        if (guideOverlay) guideOverlay.style.display = "flex";
+        statusText.textContent = "Live Recovery Verification Active";
+        await initRecoveryChallenge(true);
+      } else if (state.args.mode === "admin_verify") {
+        if (guideOverlay) guideOverlay.style.display = "none";
+        statusText.textContent = "BLUE • DETECTING FACE";
+        await initAdminVerifyChallenge(true);
+      } else {
+        if (guideOverlay) guideOverlay.style.display = "none";
+        statusText.textContent = "Connected • Live Multi-Face Scanner";
+        guidanceText.textContent = "Stand naturally in view. Multiple employees can mark attendance simultaneously.";
+        progressCount.textContent = "Multi-Face Active";
+        subMsg.textContent = "YOLOv8-Face + ArcFace 512-D + Individual PAD active (continuous stream).";
+      }
+      startSamplingLoop();
+      setHeight();
+    } catch (err) {
+      const name = err && err.name ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        showError("Camera permission denied. Please allow camera access in your browser and click Retry Camera.");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        showError("No camera detected on this device.");
+      } else if (name === "NotReadableError" || name === "TrackStartError") {
+        showError("Camera is already in use by another app or tab. Close the other camera app and retry.");
+      } else {
+        showError("Camera initialization failed: " + (err && err.message ? err.message : "Unknown error"));
+      }
+    }
+  }
+
+  function grabFrameBase64() {
+    if (!videoEl.videoWidth || !videoEl.videoHeight) return null;
+    const maxW = 640;
+    const scale = Math.min(1, maxW / videoEl.videoWidth);
+    const w = Math.round(videoEl.videoWidth * scale);
+    const h = Math.round(videoEl.videoHeight * scale);
+    canvasEl.width = w;
+    canvasEl.height = h;
+    const ctx = canvasEl.getContext("2d");
+    ctx.drawImage(videoEl, 0, 0, w, h);
+    return canvasEl.toDataURL("image/jpeg", 0.85);
+  }
+
+  async function initRecoveryChallenge(useInitial) {
+    state.challengeId = null;
+    state.challengeFrames = [];
+    if (useInitial && state.args.initial_challenge && state.args.initial_challenge.challenge_id) {
+      const ch = state.args.initial_challenge;
+      state.challengeId = ch.challenge_id;
+      state.challengeInstruction = ch.instruction || "Move head slightly and look at the camera.";
+      state.requiredFrames = ch.required_frames || 4;
+      guidanceText.textContent = "Challenge: " + state.challengeInstruction;
+      progressCount.textContent = "0 / " + state.requiredFrames + " frames";
+      subMsg.textContent = "Follow the randomized challenge above to verify your identity.";
+      return true;
+    }
+    try {
+      const resp = await fetch(state.args.api_base_url + "/auth/recovery/challenge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recovery_session_id: state.args.recovery_session_id }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        state.stopped = true;
+        stopCamera();
+        showError(data.detail || "Recovery session expired. Please restart from Step 1.");
+        return false;
+      }
+      state.challengeId = data.challenge_id;
+      state.challengeInstruction = data.instruction || "Move head slightly and look at the camera.";
+      state.requiredFrames = data.required_frames || 4;
+      guidanceText.textContent = "Challenge: " + state.challengeInstruction;
+      progressCount.textContent = "0 / " + state.requiredFrames + " frames";
+      subMsg.textContent = "Follow the randomized challenge above to verify your identity.";
+      return true;
+    } catch (e) {
+      subMsg.textContent = "Could not reach backend to refresh recovery challenge.";
+      return false;
+    }
+  }
+
+  async function initAdminVerifyChallenge(resetOval) {
+    state.challengeId = null;
+    state.challengeFrames = [];
+    if (resetOval) {
+      ovalEl.classList.remove("warn", "locked");
+      state.detectedFaces = [];
+      drawMultiFaceOverlay();
+      if (statDetected) statDetected.textContent = "0";
+      if (statRecognized) statRecognized.textContent = "0";
+      if (statMarked) statMarked.textContent = "0";
+      if (statUnknown) statUnknown.textContent = "0";
+    }
+    try {
+      const resp = await fetch(state.args.api_base_url + "/dashboard/face-verify/init", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.args.auth_token,
+        },
+        body: "{}",
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        state.stopped = true;
+        stopCamera();
+        showError(data.detail || "Unable to initialize administrator face verification.");
+        return false;
+      }
+      state.challengeId = data.challenge_id;
+      state.challengeInstruction = data.instruction || "Please look directly at the camera.";
+      state.requiredFrames = data.required_frames || 4;
+      guidanceText.textContent = "Please look directly at the camera.";
+      progressCount.textContent = "Admin Verify • 0 / " + state.requiredFrames;
+      statusText.textContent = "BLUE • DETECTING FACE";
+      subMsg.textContent = "YOLOv8-Face + ArcFace 512-D + PAD active — verifying " + (data.admin_name || "Administrator") + " (" + (data.company_name || "Company") + ").";
+      return true;
+    } catch (e) {
+      subMsg.textContent = "Could not reach backend to start administrator face verification.";
+      return false;
+    }
+  }
+
+  async function initLivenessChallenge() {
+    state.challengeId = null;
+    state.challengeFrames = [];
+    try {
+      const resp = await fetch(state.args.api_base_url + "/scanner/liveness/init", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.args.auth_token,
+        },
+        body: "{}",
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        if (resp.status === 401 || resp.status === 403) {
+          state.stopped = true;
+          stopCamera();
+          showError(data.detail || "Scanner authorization error.");
+        } else {
+          guidanceText.textContent = data.detail || "Unable to start liveness challenge.";
+        }
+        return false;
+      }
+      state.challengeId = data.challenge_id;
+      state.challengeInstruction = data.instruction || "Move head slightly and look at the camera.";
+      state.requiredFrames = data.required_frames || 4;
+      guidanceText.textContent = "Challenge: " + state.challengeInstruction;
+      progressCount.textContent = "0 / " + state.requiredFrames + " frames";
+      subMsg.textContent = "Follow the randomized challenge above — capturing live sequence...";
+      return true;
+    } catch (e) {
+      subMsg.textContent = "Could not reach backend to initialize liveness challenge.";
+      return false;
+    }
+  }
+
+  function startSamplingLoop() {
+    if (state.timer) clearInterval(state.timer);
+    const intervalMs = state.args.mode === "enroll"
+      ? 550
+      : (state.args.mode === "recovery" ? 320 : 260);
+    state.timer = setInterval(processTick, intervalMs);
+  }
+
+  async function processTick() {
+    if (state.stopped || state.inFlight || !state.stream) return;
+    if (Date.now() < state.cooldownUntil) return;
+    const frameB64 = grabFrameBase64();
+    if (!frameB64) return;
+
+    try {
+      if (state.args.mode === "enroll") {
+        state.inFlight = true;
+        const resp = await fetch(state.args.api_base_url + "/auth/enrollment/frame", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            enrollment_token: state.args.enrollment_token,
+            pose_label: state.currentPose,
+            image_base64: frameB64,
+          }),
+        });
+        const data = await resp.json();
+        const diag = data.diagnostics || null;
+        const diagText = diag
+          ? ` | faces=${diag.face_count} yaw=${diag.yaw ?? "-"}° pitch=${diag.pitch ?? "-"}° roll=${diag.roll ?? "-"}° blur=${diag.blur_score ?? "-"} live=${diag.liveness_score ?? "-"} (${diag.latency_ms ?? "-"}ms)`
+          : "";
+        if (!resp.ok) {
+          state.enrollMissCount = (state.enrollMissCount || 0) + 1;
+          if (state.enrollMissCount >= 2) {
+            state.enrollStableCount = 0;
+          }
+          if (data.face_box) {
+            state.detectedFaces = [{
+              track_id: 1,
+              face_box: data.face_box,
+              visual_status: (data.category === "MULTIPLE_FACES" || data.decision === "POSSIBLE_PRESENTATION_ATTACK") ? "RED" : "ORANGE",
+              employee_name: data.category === "POSE_MISMATCH" ? "Adjust Pose" : "Check Frame",
+              status_label: (state.currentPose || "").toUpperCase(),
+            }];
+            drawMultiFaceOverlay();
+          } else {
+            state.detectedFaces = [];
+            drawMultiFaceOverlay();
+          }
+          ovalEl.classList.remove("locked");
+          ovalEl.classList.add("warn");
+          statusText.textContent = "Adjust Position";
+          subMsg.textContent = (data.detail || "Frame rejected. Keep face steady and well lit.") + diagText;
+          if (resp.status === 503) {
+            state.stopped = true;
+            stopCamera();
+            showError(data.detail || "Face recognition model is unavailable.");
+          }
+        } else {
+          state.enrollMissCount = 0;
+          state.enrollStableCount = (state.enrollStableCount || 0) + 1;
+          if (data.face_box) {
+            state.detectedFaces = [{
+              track_id: 1,
+              face_box: data.face_box,
+              visual_status: "GREEN",
+              employee_name: "Pose Captured",
+              status_label: (data.captured_pose || "").toUpperCase(),
+            }];
+            drawMultiFaceOverlay();
+          }
+          ovalEl.classList.remove("warn");
+          ovalEl.classList.add("locked");
+          state.completedPoses = data.completed_poses || [];
+          state.currentPose = data.next_pose || state.currentPose;
+          updateEnrollUi();
+          statusText.textContent = "Captured " + (data.captured_pose || "").toUpperCase();
+          subMsg.textContent = "Quality OK (Sharpness " + data.quality.blur_score + ", PAD Liveness " + data.quality.liveness_score + ")" + diagText;
+
+          if (data.all_completed) {
+            state.stopped = true;
+            stopCamera();
+            guidanceText.textContent = "Face enrollment completed successfully.";
+            statusText.textContent = "Enrollment Complete (5/5)";
+            subMsg.textContent = "512-D biometric embeddings encrypted and ready.";
+            setComponentValue({
+              event: "enroll_complete",
+              enrollment_token: state.args.enrollment_token,
+              completed_poses: state.completedPoses,
+            });
+          }
+        }
+      } else if (state.args.mode === "recovery") {
+        if (!state.challengeId) {
+          state.inFlight = true;
+          await initRecoveryChallenge(false);
+          return;
+        }
+        state.challengeFrames.push(frameB64);
+        progressCount.textContent = state.challengeFrames.length + " / " + state.requiredFrames + " frames";
+        if (state.challengeFrames.length < state.requiredFrames) {
+          return;
+        }
+
+        state.inFlight = true;
+        const framesPayload = state.challengeFrames.slice(0, state.requiredFrames);
+        const challengeId = state.challengeId;
+        state.challengeFrames = [];
+        statusText.textContent = "Verifying Identity & Liveness...";
+        progressCount.textContent = "Verifying...";
+
+        const resp = await fetch(state.args.api_base_url + "/auth/recovery/verify-face", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recovery_session_id: state.args.recovery_session_id,
+            challenge_id: challengeId,
+            frames: framesPayload,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          ovalEl.classList.remove("locked");
+          ovalEl.classList.add("warn");
+          const dec = data.decision || "";
+          if (dec === "POSSIBLE_PRESENTATION_ATTACK") {
+            statusText.textContent = "Presentation Attack Blocked";
+          } else if (dec === "LIVENESS_FAILED") {
+            statusText.textContent = "Liveness Check Incomplete";
+          } else if (dec === "UNKNOWN_FACE") {
+            statusText.textContent = "Face Did Not Match Account";
+          } else if (dec === "MULTIPLE_FACES") {
+            statusText.textContent = "Multiple Faces Detected";
+          } else if (dec === "VERIFICATION_UNCERTAIN") {
+            statusText.textContent = "Verification Uncertain — Retry";
+          } else {
+            statusText.textContent = "Adjust & Retry";
+          }
+          subMsg.textContent = data.detail || "Please follow the challenge instruction clearly.";
+          if (resp.status === 503 || (data.detail || "").toLowerCase().includes("restart from step 1")) {
+            state.stopped = true;
+            stopCamera();
+            showError(data.detail || "Recovery verification stopped.");
+          } else {
+            state.cooldownUntil = Date.now() + 1800;
+            await initRecoveryChallenge(false);
+          }
+        } else {
+          ovalEl.classList.remove("warn");
+          ovalEl.classList.add("locked");
+          state.stopped = true;
+          stopCamera();
+          statusText.textContent = "Face Identity Verified";
+          subMsg.textContent = data.message || "Proceed to create your new password.";
+            setComponentValue({
+              event: "recovery_verified",
+              recovery_token: data.recovery_token,
+              message: data.message,
+            });
+          }
+      } else if (state.args.mode === "admin_verify") {
+        if (!state.challengeId) {
+          state.inFlight = true;
+          await initAdminVerifyChallenge(false);
+          return;
+        }
+        state.challengeFrames.push(frameB64);
+        const frameNum = state.challengeFrames.length;
+        progressCount.textContent = "Admin Verify • " + frameNum + " / " + state.requiredFrames;
+
+        if (frameNum < state.requiredFrames) {
+          // Real-time YOLOv8 bounding box feedback identical to Attendance Scanner
+          state.inFlight = true;
+          const detResp = await fetch(state.args.api_base_url + "/dashboard/face-verify/detect", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + state.args.auth_token,
+            },
+            body: JSON.stringify({ image_base64: frameB64 }),
+          });
+          if (detResp.ok) {
+            const detData = await detResp.json();
+            const nFaces = detData.faces_detected || 0;
+            if (statDetected) statDetected.textContent = String(nFaces);
+            if (nFaces === 0) {
+              state.detectedFaces = [];
+              state.challengeFrames.pop(); // Only count frames with a visible face
+              statusText.textContent = "BLUE • DETECTING FACE";
+              subMsg.textContent = "No face in frame — stand in view of the camera.";
+            } else {
+              const isDetectingFirst = frameNum <= 1;
+              const vis = isDetectingFirst ? "BLUE" : "ORANGE";
+              const lbl = isDetectingFirst ? "DETECTING FACE" : "VERIFYING IDENTITY";
+              state.detectedFaces = (detData.face_boxes || []).map((box, idx) => ({
+                track_id: idx + 1,
+                face_box: box,
+                visual_status: vis,
+                employee_name: isDetectingFirst ? "Detecting Face..." : "Verifying Identity...",
+                status_label: lbl,
+              }));
+              statusText.textContent = vis + " • " + lbl;
+              subMsg.textContent = "Please look directly at the camera (" + frameNum + "/" + state.requiredFrames + " frames)...";
+            }
+            drawMultiFaceOverlay();
+          } else {
+            state.challengeFrames.pop();
+          }
+          return;
+        }
+
+        state.inFlight = true;
+        const framesPayload = state.challengeFrames.slice(0, state.requiredFrames);
+        const challengeId = state.challengeId;
+        state.challengeFrames = [];
+        statusText.textContent = "ORANGE • VERIFYING IDENTITY";
+        progressCount.textContent = "Verifying...";
+
+        const resp = await fetch(state.args.api_base_url + "/dashboard/face-verify/verify", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + state.args.auth_token,
+          },
+          body: JSON.stringify({
+            challenge_id: challengeId,
+            frames: framesPayload,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          if (statDetected) statDetected.textContent = data.face_box ? "1" : "0";
+          if (statRecognized) statRecognized.textContent = data.recognized_name ? "1" : "0";
+          if (statMarked) statMarked.textContent = "0";
+          if (statUnknown) statUnknown.textContent = "1";
+          if (data.face_box && data.face_box.length === 4) {
+            state.detectedFaces = [{
+              track_id: 1,
+              face_box: data.face_box,
+              visual_status: "RED",
+              employee_name: data.recognized_name || data.title || "Unauthorized",
+              status_label: data.status_label || "ACCESS DENIED",
+            }];
+            drawMultiFaceOverlay();
+          } else {
+            state.detectedFaces = [];
+            drawMultiFaceOverlay();
+          }
+          statusText.textContent = "RED • ACCESS DENIED";
+          subMsg.textContent = data.detail || "Unable to verify administrator identity.";
+          pushFeedEvent("err", (data.recognized_name ? (data.recognized_name + " — ") : "") + (data.detail || "ACCESS DENIED"));
+          setComponentValue({
+            event: "admin_verify_result",
+            ok: false,
+            result: data,
+          });
+          if (resp.status === 401 || resp.status === 429 || resp.status === 503) {
+            state.stopped = true;
+            stopCamera();
+            showError(data.detail || "Administrator verification stopped.");
+          } else {
+            state.cooldownUntil = Date.now() + 2400;
+            await initAdminVerifyChallenge(false);
+          }
+        } else {
+          if (statDetected) statDetected.textContent = "1";
+          if (statRecognized) statRecognized.textContent = "1";
+          if (statMarked) statMarked.textContent = "1";
+          if (statUnknown) statUnknown.textContent = "0";
+          if (data.face_box && data.face_box.length === 4) {
+            state.detectedFaces = [{
+              track_id: 1,
+              face_box: data.face_box,
+              visual_status: "GREEN",
+              employee_name: data.admin_name || "Administrator",
+              status_label: data.status_label || "ADMIN VERIFIED",
+            }];
+            drawMultiFaceOverlay();
+          }
+          statusText.textContent = "GREEN • ADMIN VERIFIED";
+          subMsg.textContent = data.message || "Identity Verified. Opening Company Dashboard...";
+          pushFeedEvent("ok", (data.admin_name || "Administrator") + " — ADMIN VERIFIED");
+          state.stopped = true;
+          stopCamera();
+          setComponentValue({
+            event: "admin_verify_result",
+            ok: true,
+            result: data,
+          });
+        }
+      } else {
+        // Real-Time Continuous Multi-Face Attendance Scanning (never stops/restarts camera after attendance events)
+        state.inFlight = true;
+        const resp = await fetch(state.args.api_base_url + "/scanner/analyze-multi", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + state.args.auth_token,
+          },
+          body: JSON.stringify({
+            session_id: state.multiSessionId,
+            image_base64: frameB64,
+            scanner_code: state.args.scanner_code || undefined,
+            scanner_session_id: state.args.scanner_session_id || undefined,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          state.detectedFaces = [];
+          drawMultiFaceOverlay();
+          statusText.textContent = "Scanner Attention Needed";
+          if (resp.status === 404) {
+            subMsg.textContent = "Multi-face endpoint (/scanner/analyze-multi) returned 404 Not Found. Restart FastAPI backend to load updated scanner routes.";
+          } else {
+            subMsg.textContent = data.detail || "Unable to analyze camera frame.";
+          }
+          if (resp.status === 401 || resp.status === 403 || resp.status === 503) {
+            state.stopped = true;
+            stopCamera();
+            showError(data.detail || "Scanner authorization or engine error.");
+          }
+        } else {
+          state.detectedFaces = data.faces || [];
+          drawMultiFaceOverlay();
+
+          const sum = data.summary || {};
+          if (statDetected) statDetected.textContent = String(sum.total_detected || 0);
+          if (statRecognized) statRecognized.textContent = String(sum.total_recognized || 0);
+          if (statMarked) statMarked.textContent = String(sum.attendance_marked || 0);
+          if (statUnknown) statUnknown.textContent = String(sum.unknown_faces || 0);
+          progressCount.textContent = (sum.processing_ms || 0) + " ms (" + (data.detector || "yolo") + ")";
+
+          if ((sum.total_detected || 0) === 0) {
+            statusText.textContent = "Connected • Scanning View";
+            subMsg.textContent = "No face in frame — stand in view of the camera.";
+          } else {
+            statusText.textContent = "Connected • " + sum.total_detected + " Face(s) Tracked";
+            subMsg.textContent = "Recognized: " + (sum.total_recognized || 0) + " | Marked: " + (sum.attendance_marked || 0) + " | Unknown: " + (sum.unknown_faces || 0);
+          }
+
+          let pendingChanged = false;
+          for (const f of state.detectedFaces) {
+            if (f.pending_decision && f.pending_decision.attendance_id) {
+              state.pendingDecisions[f.pending_decision.attendance_id] = f.pending_decision;
+              pendingChanged = true;
+            }
+            if (f.pending_secondary_verification && f.pending_secondary_verification.verification_token) {
+              state.pendingSecondary[f.track_id] = f.pending_secondary_verification;
+              pendingChanged = true;
+            } else if (state.pendingSecondary[f.track_id] && f.recognition_status !== "AMBIGUOUS_IDENTITY") {
+              delete state.pendingSecondary[f.track_id];
+              pendingChanged = true;
+            }
+          }
+          if (pendingChanged) {
+            renderPendingQueue();
+          }
+
+          for (const ev of (data.events || [])) {
+            if (ev.action === "CHECK_IN") {
+              pushFeedEvent("ok", (ev.headline || ev.user_name) + " — " + (ev.message || "Checked in."));
+            } else if (ev.action === "LEAVE_OR_STAY_PROMPT") {
+              pushFeedEvent("warn", (ev.user_name || "Employee") + " already checked in — confirm LEAVE or STAY below.");
+            } else if (ev.action === "ALREADY_CHECKED_OUT") {
+              pushFeedEvent("ok", (ev.user_name || "Employee") + " already completed check-out today.");
+            } else if (ev.action === "SECONDARY_VERIFICATION_REQUIRED") {
+              pushFeedEvent("warn", "Face #" + ev.track_id + ": " + (ev.message || "Similar facial profiles detected. Additional verification required."));
+            } else if (ev.action === "GUEST_REGISTRATION_REQUIRED") {
+              pushFeedEvent("warn", "Unknown face detected — opening Guest Registration for this company.");
+              if (!state.guestRedirectSent && (sum.total_recognized || 0) === 0) {
+                state.guestRedirectSent = true;
+                state.stopped = true;
+                stopCamera();
+                setComponentValue({
+                  event: "unknown_face_detected",
+                  company_id: ev.company_id || null,
+                  company_name: ev.company_name || null,
+                  track_id: ev.track_id || null,
+                });
+              }
+            } else if (ev.action === "GUEST_PENDING_PROMOTION" || ev.action === "ATTENDANCE_NOT_PERMITTED") {
+              pushFeedEvent("err", (ev.headline || "Access Restricted") + " — " + (ev.message || "Attendance not permitted."));
+            }
+          }
+        }
+      }
+    } catch (e) {
+      subMsg.textContent = "Network/API error reaching backend scanner.";
+      state.challengeFrames = [];
+    } finally {
+      state.inFlight = false;
+    }
+  }
+
+  camSelect.addEventListener("change", () => {
+    state.deviceId = camSelect.value || null;
+    startCamera();
+  });
+  document.getElementById("retryBtn").addEventListener("click", () => {
+    state.stopped = false;
+    startCamera();
+  });
+  window.addEventListener("beforeunload", stopCamera);
+  window.addEventListener("resize", drawMultiFaceOverlay);
+  videoEl.addEventListener("loadedmetadata", drawMultiFaceOverlay);
+
+  window.addEventListener("message", (event) => {
+    if (!event.data || event.data.type !== "streamlit:render") return;
+    const args = event.data.args || {};
+    const firstRender = !state.args;
+    const nonceChanged = state.lastNonce !== args.scan_nonce;
+    state.args = args;
+    applyTheme(args.theme);
+
+    if (args.mode === "enroll") {
+      enrollUi.style.display = "block";
+      if (multiStatsBar) multiStatsBar.style.display = "none";
+      if (guideOverlay) guideOverlay.style.display = "flex";
+      updateEnrollUi();
+    } else if (args.mode === "attendance") {
+      enrollUi.style.display = "none";
+      if (multiStatsBar) multiStatsBar.style.display = "grid";
+      if (statMarkedLbl) statMarkedLbl.textContent = "Attendance Marked";
+      if (statUnknownLbl) statUnknownLbl.textContent = "Unknown / Alert";
+      if (guideOverlay) guideOverlay.style.display = "none";
+      guidanceText.textContent = "Stand in view — multi-face attendance marks automatically without restarting camera.";
+      progressCount.textContent = "Multi-Face Active";
+    } else if (args.mode === "admin_verify") {
+      enrollUi.style.display = "none";
+      if (multiStatsBar) multiStatsBar.style.display = "grid";
+      if (statMarkedLbl) statMarkedLbl.textContent = "Admin Verified";
+      if (statUnknownLbl) statUnknownLbl.textContent = "Denied / Alert";
+      if (guideOverlay) guideOverlay.style.display = "none";
+      guidanceText.textContent = "Please look directly at the camera.";
+      progressCount.textContent = "Admin Verify Active";
+    } else {
+      enrollUi.style.display = "none";
+      if (multiStatsBar) multiStatsBar.style.display = "none";
+      if (guideOverlay) guideOverlay.style.display = "flex";
+      guidanceText.textContent = "Look at the camera to verify identity.";
+      progressCount.textContent = "";
+    }
+
+    if (firstRender || nonceChanged) {
+      state.lastNonce = args.scan_nonce;
+      state.stopped = false;
+      state.completedPoses = [];
+      state.currentPose = "front";
+      state.challengeId = null;
+      state.challengeFrames = [];
+      state.cooldownUntil = 0;
+      state.detectedFaces = [];
+      state.pendingDecisions = {};
+      state.pendingSecondary = {};
+      state.recentEvents = [];
+      state.multiSessionId = "mf_" + Math.random().toString(36).slice(2, 10);
+      if (pendingQueue) pendingQueue.style.display = "none";
+      if (eventFeed) eventFeed.style.display = "none";
+      if (args.mode === "enroll") updateEnrollUi();
+      startCamera();
+    }
+    setHeight();
+  });
+
+  sendMsg("streamlit:componentReady", { apiVersion: 1 });
+  setHeight();
+})();
+</script>
+</body>
+</html>

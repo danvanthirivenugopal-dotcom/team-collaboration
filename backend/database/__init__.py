@@ -1,1 +1,1 @@
-# Database module init
+"""Database package."""

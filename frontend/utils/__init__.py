@@ -1,1 +1,1 @@
-# Frontend utils module init
+"""Frontend utilities."""

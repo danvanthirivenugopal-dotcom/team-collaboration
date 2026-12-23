@@ -1,1 +1,1 @@
-# Initialize local backend package
+"""Face AI Attendance System — Backend Package."""

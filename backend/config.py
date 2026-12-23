@@ -1,71 +1,134 @@
-import os
-from pathlib import Path
-import logging
+"""Application configuration loaded from environment variables."""
+from functools import lru_cache
+from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-logger = logging.getLogger(__name__)
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ModuleNotFoundError:
-    logger.warning(
-        "python-dotenv is not installed. Environment variables will be loaded from the system environment only."
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
     )
 
-DB_HOST = os.getenv("FACEAI_DB_HOST", "127.0.0.1")
+    APP_NAME: str = "Face AI Attendance System"
+    APP_VERSION: str = "2.4.0"
+    APP_ENV: str = "development"
+    DEBUG: bool = False
+    TIMEZONE: str = "Asia/Kolkata"
 
-try:
-    DB_PORT = int(os.getenv("FACEAI_DB_PORT", "3306"))
-except ValueError:
-    DB_PORT = 3306
+    # Database (least-privilege app user configured via .env)
+    DB_HOST: str = "127.0.0.1"
+    DB_PORT: int = 3306
+    DB_USER: str = "faceai_app"
+    DB_PASSWORD: str = ""
+    DB_NAME: str = "sbsteqgf_faceai"
+    DATABASE_URL: str = ""
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_SSL_CA: str = ""
 
-DB_USER = os.getenv("FACEAI_DB_USER", "root")
-DB_PASSWORD = os.getenv("FACEAI_DB_PASSWORD", "")
-DB_NAME = os.getenv("FACEAI_DB_NAME", "sbsteqgf_faceai")
+    # Security
+    JWT_SECRET_KEY: str = ""
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    DASHBOARD_AUTH_EXPIRE_MINUTES: int = 10
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    SESSION_INACTIVITY_MINUTES: int = 30
+    AUDIT_HMAC_KEY: str = ""
+    COOKIE_SECURE: bool = False
+    REQUIRE_EMAIL_VERIFICATION: bool = False
+    MAX_REQUEST_BYTES: int = 10 * 1024 * 1024
+    BIOMETRIC_ENCRYPTION_KEY: str = ""
+    ALLOWED_ORIGINS: str = "http://localhost:8501,http://127.0.0.1:8501"
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = 240
+    AUTH_RATE_LIMIT_PER_MINUTE: int = 60
+    MAX_LOGIN_ATTEMPTS: int = 5
+    LOCKOUT_MINUTES: int = 15
+    PROFILE_IMAGES_DIR: str = "./storage/profile_images"
+    PROFILE_IMAGE_MAX_BYTES: int = 2 * 1024 * 1024
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-from pathlib import Path
-UPLOAD_DIR = BASE_DIR / "uploads"
-USERS_DIR = UPLOAD_DIR / "users"
-ADMINS_DIR = UPLOAD_DIR / "admins"
-REGISTERED_DIR = UPLOAD_DIR / "registered"
-ATTENDANCE_LOGS_DIR = UPLOAD_DIR / "attendance_logs"
-ENROLLMENTS_DIR = UPLOAD_DIR / "enrollments"
+    # Service URLs & Server Binding (Windows 11 configurable host/port)
+    BACKEND_HOST: str = "127.0.0.1"
+    BACKEND_PORT: int = 8000
+    FRONTEND_HOST: str = "127.0.0.1"
+    FRONTEND_PORT: int = 8501
+    BACKEND_API_URL: str = "http://127.0.0.1:8000"
+    PUBLIC_APP_URL: str = "http://localhost:8501"
 
-for folder in [UPLOAD_DIR, USERS_DIR, ADMINS_DIR, REGISTERED_DIR, ATTENDANCE_LOGS_DIR, ENROLLMENTS_DIR]:
-    folder.mkdir(parents=True, exist_ok=True)
+    # Computer Vision / Face Recognition
+    FACE_MATCH_THRESHOLD: float = 0.45
+    FACE_DUPLICATE_THRESHOLD: float = 0.55
+    FACE_AMBIGUITY_MARGIN: float = 0.08
+    FACE_AMBIGUITY_RUNNER_UP_FLOOR: float = 0.40
+    MULTI_FRAME_CONSENSUS_FRAMES: int = 2
+    SECONDARY_PIN_MAX_ATTEMPTS: int = 5
+    SECONDARY_PIN_LOCKOUT_MINUTES: int = 10
+    MIN_BLUR_LAPLACIAN: float = 45.0
+    MIN_BRIGHTNESS: float = 45.0
+    MAX_BRIGHTNESS: float = 235.0
+    LIVENESS_MIN_SCORE: float = 0.35
+    ANTISPOOF_V2_MODEL_PATH: str = "./models/anti_spoof/MiniFASNetV2.onnx"
+    ANTISPOOF_V1SE_MODEL_PATH: str = "./models/anti_spoof/MiniFASNetV1SE.onnx"
+    PAD_LIVE_THRESHOLD: float = 0.52
+    PAD_ATTACK_THRESHOLD: float = 0.55
+    LIVENESS_CHALLENGE_TTL_SECONDS: int = 90
+    LIVENESS_MIN_CHALLENGE_FRAMES: int = 3
+    INSIGHTFACE_MODEL_NAME: str = "buffalo_sc"
+    INSIGHTFACE_ROOT: str = "./models/insightface"
+    YOLO_FACE_MODEL_PATH: str = "./models/yolov8n-face.pt"
+    MEDIAPIPE_MODEL_PATH: str = "./models/face_landmarker.task"
 
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # SMTP Email
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_NAME: str = "Face AI Attendance System"
+    SMTP_USE_TLS: bool = True
 
-YOLO_FACE_MODEL_FILE = DATA_DIR / "yolov8n-face-lindevs.pt"
-RECOGNIZER_FILE = DATA_DIR / "face_model.yml"
+    # Attendance defaults
+    DEFAULT_SHIFT_START: str = "09:00"
+    DEFAULT_SHIFT_END: str = "18:00"
+    DEFAULT_GRACE_MINUTES: int = 15
+    DEFAULT_LEAVE_CREDIT_POINTS: float = 1.0
+    BIOMETRIC_RETENTION_DAYS: int = 365
 
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        if self.DATABASE_URL:
+            return self.DATABASE_URL
+        from urllib.parse import quote_plus
+        pwd = quote_plus(self.DB_PASSWORD) if self.DB_PASSWORD else ""
+        auth = f"{self.DB_USER}:{pwd}" if pwd else f"{self.DB_USER}"
+        return f"mysql+pymysql://{auth}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}?charset=utf8mb4"
 
-if not JWT_SECRET_KEY:
-    raise RuntimeError("JWT_SECRET_KEY is missing. Add it to your .env file.")
+    @property
+    def cors_origins_list(self) -> List[str]:
+        origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        dynamic = [
+            self.PUBLIC_APP_URL.strip(),
+            f"http://localhost:{self.FRONTEND_PORT}",
+            f"http://127.0.0.1:{self.FRONTEND_PORT}",
+            f"http://{self.FRONTEND_HOST}:{self.FRONTEND_PORT}",
+        ]
+        seen = set()
+        merged: List[str] = []
+        for item in [*origins, *dynamic]:
+            if item and item not in seen:
+                seen.add(item)
+                merged.append(item)
+        return merged
 
-if JWT_SECRET_KEY in ["change-this-secret-key", "secret", "123456", "password", "PUT_YOUR_REAL_RANDOM_SECRET_HERE"]:
-    raise RuntimeError("Unsafe JWT_SECRET_KEY. Generate a strong random secret.")
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.SMTP_HOST and self.SMTP_USER and self.SMTP_PASSWORD)
 
-if len(JWT_SECRET_KEY) < 32:
-    raise RuntimeError("JWT_SECRET_KEY must be at least 32 characters long.")
-JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-try:
-    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
-except ValueError:
-    ACCESS_TOKEN_EXPIRE_MINUTES = 1440
 
-WEBAUTHN_RP_ID = os.getenv("WEBAUTHN_RP_ID", "localhost")
-WEBAUTHN_ORIGIN = os.getenv("WEBAUTHN_ORIGIN", "http://localhost:8501")
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
 
-# CORS allowed origins for Streamlit frontend.
-ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:8501,http://127.0.0.1:8501").split(",")
-    if origin.strip()
-]
-CAPTCHA_EXPIRE_MINUTES = 3
 
-COSINE_SIMILARITY_THRESHOLD = 0.38
+settings = get_settings()

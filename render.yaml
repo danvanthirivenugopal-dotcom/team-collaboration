@@ -1,0 +1,43 @@
+# Free-tier / low-cost cloud deployment blueprint (Render)
+# Note: Free hosting tiers sleep when idle and do NOT guarantee production uptime.
+services:
+  - type: web
+    name: face-ai-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: sbsteqgf_faceai
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "15"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: BIOMETRIC_ENCRYPTION_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: face-ai-frontend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.frontend
+    plan: free
+    envVars:
+      - key: BACKEND_API_URL
+        sync: false
+      - key: PUBLIC_BACKEND_API_URL
+        sync: false
